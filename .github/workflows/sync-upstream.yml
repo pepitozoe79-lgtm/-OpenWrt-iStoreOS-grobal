@@ -1,0 +1,50 @@
+name: 🔁 Sync Fork with Upstream
+
+on:
+  schedule:
+    - cron: '0 2 * * 0'   # Cada domingo a las 02:00 UTC
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Keepalive (evita suspensión del cron)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "⚡ Keepalive - Weekly sync heartbeat"
+          git push
+
+      - name: Merge upstream
+        id: merge
+        run: |
+          git remote add upstream https://github.com/draco-china/istoreos-actions.git
+          git fetch upstream
+          git checkout main
+          if git merge upstream/main --no-edit -m "Auto-sync with upstream"; then
+            echo "status=success" >> $GITHUB_OUTPUT
+            git push origin main
+          else
+            echo "status=conflict" >> $GITHUB_OUTPUT
+            git merge --abort
+          fi
+
+      - name: Create Issue on Conflict
+        if: steps.merge.outputs.status == 'conflict'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: '⚠️ Conflicto en sincronización con upstream',
+              body: `La sincronización automática ha fallado. Resolver conflictos manualmente.\nFecha: ${new Date().toISOString()}`,
+              labels: ['sync-conflict']
+            });

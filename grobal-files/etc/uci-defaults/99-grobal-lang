@@ -1,0 +1,18 @@
+#!/bin/sh
+# OpenWrt/iStoreOS/grobal - Configuración inicial
+
+uci set luci.main.lang='es'
+uci set luci.languages.es='Español'
+uci set luci.languages.en='English'
+uci set system.@system[0].hostname='grobal-router'
+uci commit luci
+uci commit system
+
+if [ -f /etc/config/quickstart ]; then
+    uci set quickstart.@quickstart[0].lang='es' 2>/dev/null
+    uci commit quickstart 2>/dev/null
+fi
+
+/etc/init.d/uhttpd restart 2>/dev/null
+/etc/init.d/system restart 2>/dev/null
+exit 0
